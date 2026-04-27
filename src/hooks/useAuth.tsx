@@ -18,10 +18,15 @@ export interface SignInResult {
 export interface SignUpResult {
   error: string | null
   /**
-   * True after a successful sign-up. The caller is responsible for routing the
-   * user to /onboarding so they can pick "create company" vs "accept invite".
+   * True after a successful sign-up when a session exists immediately (email
+   * confirmation disabled). Caller routes to /onboarding.
    */
   needsOnboarding: boolean
+  /**
+   * True when the user row exists but there is no session yet — Supabase is
+   * waiting for email confirmation before issuing a JWT.
+   */
+  needsEmailConfirmation: boolean
 }
 
 export interface AuthContextValue {
@@ -35,6 +40,8 @@ export interface AuthContextValue {
     password: string,
     fullName: string,
   ) => Promise<SignUpResult>
+  /** Resend the signup confirmation email (same Supabase project / Site URL). */
+  resendSignupConfirmation: (email: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
 }
 
@@ -131,23 +138,49 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const signUp = useCallback<AuthContextValue["signUp"]>(
     async (email, password, fullName) => {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
+          emailRedirectTo: `${window.location.origin}/`,
           // Stored in raw_user_meta_data. NOT used for authorization (see
           // Supabase security guidance: user_metadata is user-editable).
           // Onboarding (Day 3) will copy this into the profiles row.
           data: { full_name: fullName },
         },
       })
+      if (error) {
+        return {
+          error: error.message ?? null,
+          needsOnboarding: false,
+          needsEmailConfirmation: false,
+        }
+      }
+
+      const hasUser = Boolean(data.user)
+      const hasSession = Boolean(data.session)
+      const needsEmailConfirmation = hasUser && !hasSession
+      const needsOnboarding = hasSession
+
       return {
-        error: error?.message ?? null,
-        needsOnboarding: !error,
+        error: null,
+        needsEmailConfirmation,
+        needsOnboarding,
       }
     },
     [],
   )
+
+  const resendSignupConfirmation = useCallback<
+    AuthContextValue["resendSignupConfirmation"]
+  >(async (email) => {
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/` },
+    })
+    return { error: error?.message ?? null }
+  }, [])
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()
@@ -161,9 +194,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isAuthenticated: !!session,
       signIn,
       signUp,
+      resendSignupConfirmation,
       signOut,
     }),
-    [session, loading, signIn, signUp, signOut],
+    [session, loading, signIn, signUp, resendSignupConfirmation, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

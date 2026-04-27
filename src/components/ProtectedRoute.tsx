@@ -89,7 +89,8 @@ export function PublicOnlyRoute({ children }: PublicOnlyRouteProps) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    // RootIndex sends users without a profile to /onboarding; others to /dashboard.
+    return <Navigate to="/" replace />
   }
 
   return <>{children}</>

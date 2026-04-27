@@ -1,9 +1,19 @@
 import { Navigate } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
+import { useProfile } from "@/hooks/useProfile"
 
+/**
+ * After email confirmation, Supabase sends users to Site URL (`/`) with tokens
+ * in the query string. `detectSessionInUrl` establishes the session; we then
+ * send users with no `profiles` row straight to onboarding (skip an extra
+ * hop through `/dashboard`).
+ */
 export default function RootIndex() {
-  const { isAuthenticated, loading } = useAuth()
+  const { isAuthenticated, loading: authLoading } = useAuth()
+  const { hasProfile, loading: profileLoading } = useProfile()
+
+  const loading = authLoading || (isAuthenticated && profileLoading)
 
   if (loading) {
     return (
@@ -16,5 +26,13 @@ export default function RootIndex() {
     )
   }
 
-  return <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (!hasProfile) {
+    return <Navigate to="/onboarding" replace />
+  }
+
+  return <Navigate to="/dashboard" replace />
 }
