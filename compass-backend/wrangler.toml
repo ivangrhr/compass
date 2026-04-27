@@ -1,0 +1,25 @@
+name = "compass-backend"
+main = "src/index.ts"
+compatibility_date = "2026-04-26"
+
+# Secrets (set via `wrangler secret put` in prod, or `.dev.vars` locally):
+#   SUPABASE_URL
+#   SUPABASE_SERVICE_ROLE_KEY
+#   RESEND_API_KEY
+#
+# Optional non-secret bindings (set in the Worker dashboard for production, or under [vars]):
+#   ALLOWED_ORIGINS — comma-separated exact origins, plus optional Cloudflare Pages wildcard:
+#     ALLOWED_ORIGINS="https://compass-abc123.pages.dev,https://compass.example.com"
+#     First deploy / previews: ALLOWED_ORIGINS="https://*.pages.dev"
+#     (middleware treats https://*.pages.dev as "any https host ending in .pages.dev")
+#   COMPASS_APP_URL — public app URL for email CTAs (your Pages URL, no trailing slash)
+#   EMAIL_FROM — Resend From header if not using default onboarding@resend.dev
+
+[vars]
+COMPASS_APP_URL = "http://localhost:5173"
+# Uncomment for early production before you have a fixed Pages URL (then switch to exact origins):
+# ALLOWED_ORIGINS = "https://*.pages.dev"
+
+# Hourly cron — scheduled handler sends reminder batches when local windows match.
+[[triggers]]
+crons = ["0 * * * *"]

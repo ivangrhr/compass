@@ -1,5 +1,9 @@
 import { Route, Routes } from "react-router-dom"
 import { AppShell } from "@/components/layout/AppShell"
+import {
+  ProtectedRoute,
+  PublicOnlyRoute,
+} from "@/components/ProtectedRoute"
 import RootIndex from "@/pages/RootIndex"
 import LoginPage from "@/pages/LoginPage"
 import SignupPage from "@/pages/SignupPage"
@@ -12,75 +16,97 @@ import CompanyPage from "@/pages/CompanyPage"
 import InvitesPage from "@/pages/InvitesPage"
 import NotFoundPage from "@/pages/NotFoundPage"
 
-/**
- * Day 1 routing.
- *
- * Every "protected" route is rendered inside <AppShell> so the navbar
- * shows up consistently. We do NOT yet enforce auth — Day 2 introduces a
- * <RequireAuth> wrapper that redirects to /login when there's no session.
- */
 function App() {
   return (
     <Routes>
       <Route path="/" element={<RootIndex />} />
 
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
+      <Route
+        path="/login"
+        element={
+          <PublicOnlyRoute>
+            <LoginPage />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <PublicOnlyRoute>
+            <SignupPage />
+          </PublicOnlyRoute>
+        }
+      />
 
       <Route
         path="/onboarding"
         element={
-          <AppShell>
-            <OnboardingPage />
-          </AppShell>
+          <ProtectedRoute allowMissingProfile>
+            <AppShell>
+              <OnboardingPage />
+            </AppShell>
+          </ProtectedRoute>
         }
       />
+
       <Route
         path="/dashboard"
         element={
-          <AppShell>
-            <DashboardPage />
-          </AppShell>
+          <ProtectedRoute>
+            <AppShell>
+              <DashboardPage />
+            </AppShell>
+          </ProtectedRoute>
         }
       />
       <Route
         path="/this-week"
         element={
-          <AppShell>
-            <ThisWeekPage />
-          </AppShell>
+          <ProtectedRoute>
+            <AppShell>
+              <ThisWeekPage />
+            </AppShell>
+          </ProtectedRoute>
         }
       />
       <Route
         path="/history"
         element={
-          <AppShell>
-            <HistoryPage />
-          </AppShell>
+          <ProtectedRoute>
+            <AppShell>
+              <HistoryPage />
+            </AppShell>
+          </ProtectedRoute>
         }
       />
       <Route
         path="/team"
         element={
-          <AppShell>
-            <TeamPage />
-          </AppShell>
+          <ProtectedRoute requiredRoles={["manager", "ceo"]}>
+            <AppShell>
+              <TeamPage />
+            </AppShell>
+          </ProtectedRoute>
         }
       />
       <Route
         path="/company"
         element={
-          <AppShell>
-            <CompanyPage />
-          </AppShell>
+          <ProtectedRoute requiredRoles={["ceo"]}>
+            <AppShell>
+              <CompanyPage />
+            </AppShell>
+          </ProtectedRoute>
         }
       />
       <Route
         path="/invites"
         element={
-          <AppShell>
-            <InvitesPage />
-          </AppShell>
+          <ProtectedRoute requiredRoles={["manager", "ceo"]}>
+            <AppShell>
+              <InvitesPage />
+            </AppShell>
+          </ProtectedRoute>
         }
       />
 

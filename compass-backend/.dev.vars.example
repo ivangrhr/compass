@@ -1,0 +1,14 @@
+# Copy to `.dev.vars` for `wrangler dev` (never commit `.dev.vars`).
+# Edit the file — do not only type KEY=value in the shell; that does not populate this file.
+# Production: use `wrangler secret put` from `compass-backend/` or `npx wrangler ... --cwd compass-backend`.
+
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+RESEND_API_KEY=re_your_resend_key
+
+# Optional — also set in wrangler.toml [vars] or dashboard for production:
+# COMPASS_APP_URL=https://your-app.pages.dev
+# EMAIL_FROM=Compass <onboarding@resend.dev>
+
+# Optional: comma-separated extra origins allowed by CORS (localhost is always allowed).
+# ALLOWED_ORIGINS=https://your-app.pages.dev

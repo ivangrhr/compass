@@ -1,13 +1,16 @@
 /**
- * Thin wrapper around fetch() for calling the Hono backend on Cloudflare Workers.
- * The backend itself is built on Day 14 — for now this just centralizes the
- * base URL and JSON handling so callers don't have to repeat boilerplate.
+ * Fetch helper for the Hono backend on Cloudflare Workers (`compass-backend/`).
+ * Attaches the current Supabase session JWT when available.
  */
+
+import { isSupabaseConfigured, supabase } from "@/lib/supabase"
 
 const HONO_API_BASE_URL = import.meta.env.VITE_HONO_API_BASE_URL ?? ""
 
-export interface FetchHonoOptions extends Omit<RequestInit, "body"> {
+export interface FetchHonoOptions extends Omit<RequestInit, "body" | "headers"> {
   body?: unknown
+  /** Merged after default headers; overrides auto `Authorization` if set. */
+  headers?: HeadersInit
 }
 
 export class HonoApiError extends Error {
@@ -22,26 +25,53 @@ export class HonoApiError extends Error {
   }
 }
 
+export interface HealthResponse {
+  status: "ok"
+  timestamp: string
+}
+
+export interface AuthContextResponse {
+  user_id: string
+  company_id: string | null
+  role: string | null
+}
+
+async function bearerFromSession(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  return token?.trim() ? token : null
+}
+
 export async function fetchHono<T = unknown>(
   path: string,
   options: FetchHonoOptions = {},
 ): Promise<T> {
-  if (!HONO_API_BASE_URL) {
+  if (!HONO_API_BASE_URL.trim()) {
     throw new Error(
-      "[Compass] VITE_HONO_API_BASE_URL is not set. The Hono backend is wired up on Day 14.",
+      "[Compass] VITE_HONO_API_BASE_URL is not set. Add it to `.env.local` (e.g. http://localhost:8787 for local Workers).",
     )
   }
 
   const url = `${HONO_API_BASE_URL.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`
-  const { body, headers, ...rest } = options
+  const { body, headers: headersInit, ...rest } = options
+
+  const headers = new Headers(headersInit ?? undefined)
+  const hasBody = body !== undefined
+
+  if (hasBody && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
+
+  if (!headers.has("Authorization")) {
+    const bearer = await bearerFromSession()
+    if (bearer) headers.set("Authorization", `Bearer ${bearer}`)
+  }
 
   const response = await fetch(url, {
     ...rest,
-    headers: {
-      "Content-Type": "application/json",
-      ...headers,
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    headers,
+    body: hasBody ? JSON.stringify(body) : undefined,
   })
 
   const text = await response.text()
@@ -56,6 +86,16 @@ export async function fetchHono<T = unknown>(
   }
 
   return payload as T
+}
+
+/** `GET /health` — no auth required. */
+export function fetchHealth(): Promise<HealthResponse> {
+  return fetchHono<HealthResponse>("/health", { method: "GET" })
+}
+
+/** `GET /test/auth-context` — requires a signed-in Supabase user (JWT). */
+export function fetchAuthContextTest(): Promise<AuthContextResponse> {
+  return fetchHono<AuthContextResponse>("/test/auth-context", { method: "GET" })
 }
 
 function safeJsonParse(text: string): unknown {

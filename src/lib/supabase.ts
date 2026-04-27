@@ -1,10 +1,15 @@
 import { createClient } from "@supabase/supabase-js"
 import type { Database } from "@/types/database"
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-if (!supabaseUrl || !supabaseAnonKey) {
+/** False when `.env.local` is missing or keys are blank — avoids a hung auth bootstrap. */
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl?.trim() && supabaseAnonKey?.trim(),
+)
+
+if (!isSupabaseConfigured) {
   // Surfaced loudly during development so missing env vars fail fast
   // rather than producing confusing 401s downstream.
   console.warn(

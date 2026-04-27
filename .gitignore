@@ -18,6 +18,10 @@ dist-ssr
 .env.*.local
 *.local
 
+# Backend (see compass-backend/.gitignore — listed here so paths are obvious at repo root)
+compass-backend/.env
+compass-backend/.dev.vars
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
